@@ -1,60 +1,283 @@
 import { useEffect, useState } from "react";
-import { getDashboard } from "./services/api";
+import {
+  createGoal,
+  createSkill,
+  getAssessments,
+  getDashboard,
+  getGoals,
+  getProfile,
+  getSkills,
+  getTraining,
+  login,
+  register,
+  submitAssessment
+} from "./services/api";
 
-function StatCard({ label, value, accent }) {
+const initialSkillForm = {
+  name: "",
+  category: "Backend",
+  proficiencyLevel: "BEGINNER",
+  confidenceScore: 50,
+  targetScore: 80,
+  priorityRank: 3,
+  lastPracticedOn: "",
+  learningNote: ""
+};
+
+const initialGoalForm = {
+  skillId: "",
+  title: "",
+  description: "",
+  targetDate: "",
+  status: "PLANNED"
+};
+
+function StatCard({ label, value, helper, tone }) {
   return (
-    <article className="stat-card">
+    <article className={`stat-card stat-card--${tone}`}>
       <span className="stat-card__label">{label}</span>
-      <strong className={`stat-card__value stat-card__value--${accent}`}>{value}</strong>
+      <strong className="stat-card__value">{value}</strong>
+      <span className="stat-card__helper">{helper}</span>
     </article>
   );
 }
 
-function SkillList({ skills }) {
+function AuthPanel({ mode, form, onChange, onSubmit, onSwitch, loading, error }) {
+  return (
+    <section className="auth-card">
+      <div className="auth-card__copy">
+        <span className="eyebrow">Skill Tracker</span>
+        <h1>Track skills, take tests, and train with purpose.</h1>
+        <p>
+          Build a genuine career operating system with secure login, skill ownership, learning goals,
+          assessments, and targeted practice resources.
+        </p>
+        <div className="auth-card__highlights">
+          <span>User accounts</span>
+          <span>Real database flow</span>
+          <span>Assessment-driven growth</span>
+        </div>
+        <p className="demo-hint">
+          Demo account: <strong>demo@skilltracker.dev</strong> / <strong>password123</strong>
+        </p>
+      </div>
+
+      <form className="auth-form" onSubmit={onSubmit}>
+        <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
+        {mode === "register" ? (
+          <label>
+            Full name
+            <input name="fullName" value={form.fullName || ""} onChange={onChange} required />
+          </label>
+        ) : null}
+        <label>
+          Email
+          <input name="email" type="email" value={form.email} onChange={onChange} required />
+        </label>
+        <label>
+          Password
+          <input name="password" type="password" value={form.password} onChange={onChange} required />
+        </label>
+        {error ? <p className="form-error">{error}</p> : null}
+        <button className="primary-button" type="submit" disabled={loading}>
+          {loading ? "Working..." : mode === "login" ? "Sign in" : "Create account"}
+        </button>
+        <button className="secondary-button" type="button" onClick={onSwitch}>
+          {mode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function SectionHeader({ title, description, action }) {
+  return (
+    <div className="section-header">
+      <div>
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function SkillForm({ form, onChange, onSubmit, loading }) {
+  return (
+    <form className="panel panel--form" onSubmit={onSubmit}>
+      <SectionHeader title="Add Skill" description="Add a tracked skill and generate a practice path." />
+      <div className="form-grid">
+        <label>
+          Skill name
+          <input name="name" value={form.name} onChange={onChange} required />
+        </label>
+        <label>
+          Category
+          <select name="category" value={form.category} onChange={onChange}>
+            <option>Backend</option>
+            <option>Frontend</option>
+            <option>Database</option>
+            <option>DevOps</option>
+            <option>Testing</option>
+            <option>System Design</option>
+          </select>
+        </label>
+        <label>
+          Level
+          <select name="proficiencyLevel" value={form.proficiencyLevel} onChange={onChange}>
+            <option>BEGINNER</option>
+            <option>INTERMEDIATE</option>
+            <option>ADVANCED</option>
+            <option>EXPERT</option>
+          </select>
+        </label>
+        <label>
+          Confidence score
+          <input
+            name="confidenceScore"
+            type="number"
+            min="1"
+            max="100"
+            value={form.confidenceScore}
+            onChange={onChange}
+            required
+          />
+        </label>
+        <label>
+          Target score
+          <input
+            name="targetScore"
+            type="number"
+            min="1"
+            max="100"
+            value={form.targetScore}
+            onChange={onChange}
+            required
+          />
+        </label>
+        <label>
+          Priority rank
+          <input
+            name="priorityRank"
+            type="number"
+            min="1"
+            max="10"
+            value={form.priorityRank}
+            onChange={onChange}
+            required
+          />
+        </label>
+        <label>
+          Last practiced
+          <input name="lastPracticedOn" type="date" value={form.lastPracticedOn} onChange={onChange} />
+        </label>
+        <label className="form-grid__wide">
+          Learning note
+          <textarea name="learningNote" rows="3" value={form.learningNote} onChange={onChange} />
+        </label>
+      </div>
+      <button className="primary-button" type="submit" disabled={loading}>
+        {loading ? "Saving..." : "Add skill"}
+      </button>
+    </form>
+  );
+}
+
+function GoalForm({ form, skills, onChange, onSubmit, loading }) {
+  return (
+    <form className="panel panel--form" onSubmit={onSubmit}>
+      <SectionHeader title="Create Goal" description="Turn skill growth into a concrete deadline-driven plan." />
+      <div className="form-grid">
+        <label>
+          Skill
+          <select name="skillId" value={form.skillId} onChange={onChange} required>
+            <option value="">Select a skill</option>
+            {skills.map((skill) => (
+              <option key={skill.id} value={skill.id}>
+                {skill.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Status
+          <select name="status" value={form.status} onChange={onChange}>
+            <option>PLANNED</option>
+            <option>IN_PROGRESS</option>
+            <option>COMPLETED</option>
+            <option>ON_HOLD</option>
+          </select>
+        </label>
+        <label className="form-grid__wide">
+          Goal title
+          <input name="title" value={form.title} onChange={onChange} required />
+        </label>
+        <label className="form-grid__wide">
+          Description
+          <textarea name="description" rows="3" value={form.description} onChange={onChange} required />
+        </label>
+        <label>
+          Target date
+          <input name="targetDate" type="date" value={form.targetDate} onChange={onChange} required />
+        </label>
+      </div>
+      <button className="primary-button" type="submit" disabled={loading || skills.length === 0}>
+        {loading ? "Saving..." : "Create goal"}
+      </button>
+    </form>
+  );
+}
+
+function SkillsTable({ skills }) {
   return (
     <section className="panel">
-      <div className="panel__header">
-        <h2>Priority Skills</h2>
-        <p>Skills that deserve the most attention right now.</p>
-      </div>
-      <div className="skill-grid">
-        {skills.map((skill) => (
-          <article className="skill-card" key={skill.id}>
-            <div className="skill-card__top">
-              <span className="chip">{skill.category}</span>
-              <span className="priority">P{skill.priorityRank}</span>
-            </div>
-            <h3>{skill.name}</h3>
-            <p className="muted">{skill.learningNote}</p>
-            <div className="skill-meta">
-              <span>{skill.proficiencyLevel}</span>
-              <span>{skill.confidenceScore}% confidence</span>
-            </div>
-          </article>
-        ))}
+      <SectionHeader title="Tracked Skills" description="This is your real user-owned skill inventory." />
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Skill</th>
+              <th>Category</th>
+              <th>Level</th>
+              <th>Confidence</th>
+              <th>Target</th>
+              <th>Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            {skills.map((skill) => (
+              <tr key={skill.id}>
+                <td>
+                  <strong>{skill.name}</strong>
+                  <span className="table-note">{skill.learningNote || "No note yet"}</span>
+                </td>
+                <td>{skill.category}</td>
+                <td>{skill.proficiencyLevel}</td>
+                <td>{skill.confidenceScore}%</td>
+                <td>{skill.targetScore}%</td>
+                <td>P{skill.priorityRank}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   );
 }
 
-function GoalTimeline({ goals }) {
+function GoalList({ goals }) {
   return (
     <section className="panel">
-      <div className="panel__header">
-        <h2>Learning Goals</h2>
-        <p>Active roadmap for the next phase of growth.</p>
-      </div>
-      <div className="goal-list">
+      <SectionHeader title="Goals" description="Focused milestones for the next stretch of growth." />
+      <div className="stack-list">
         {goals.map((goal) => (
-          <article className="goal-item" key={goal.id}>
+          <article className="goal-card" key={goal.id}>
             <div>
-              <span className={`goal-status goal-status--${goal.status.toLowerCase()}`}>
-                {goal.status.replace("_", " ")}
-              </span>
+              <span className={`badge badge--${goal.status.toLowerCase()}`}>{goal.status.replace("_", " ")}</span>
               <h3>{goal.title}</h3>
               <p>{goal.description}</p>
             </div>
-            <div className="goal-item__aside">
+            <div className="goal-card__aside">
               <span>{goal.skillName}</span>
               <strong>{goal.targetDate}</strong>
             </div>
@@ -65,33 +288,336 @@ function GoalTimeline({ goals }) {
   );
 }
 
-function InsightPanel({ insights }) {
+function AssessmentPanel({ assessments, activeAssessmentId, answers, onStart, onSelect, onSubmit, result }) {
+  const active = assessments.find((assessment) => assessment.id === activeAssessmentId) || null;
+
   return (
-    <section className="panel panel--insight">
-      <div className="panel__header">
-        <h2>Growth Insights</h2>
-        <p>Helpful prompts that make the tracker feel intelligent.</p>
+    <section className="panel">
+      <SectionHeader title="Assessments" description="Test yourself and let scores update your skill confidence." />
+      <div className="assessment-layout">
+        <div className="assessment-list">
+          {assessments.map((assessment) => (
+            <button
+              className={`assessment-card ${assessment.id === activeAssessmentId ? "assessment-card--active" : ""}`}
+              key={assessment.id}
+              onClick={() => onStart(assessment.id)}
+              type="button"
+            >
+              <span>{assessment.skillName}</span>
+              <strong>{assessment.title}</strong>
+              <small>
+                {assessment.difficulty} • {assessment.questionCount} questions
+              </small>
+            </button>
+          ))}
+        </div>
+
+        <div className="assessment-detail">
+          {active ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                onSubmit(active.id);
+              }}
+            >
+              <h3>{active.title}</h3>
+              <p className="muted-copy">Answer every question, submit once, and review your training advice.</p>
+              <div className="stack-list">
+                {active.questions.map((question, index) => (
+                  <article className="question-card" key={question.id}>
+                    <strong>
+                      {index + 1}. {question.prompt}
+                    </strong>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`question-${question.id}`}
+                        checked={answers[question.id] === "A"}
+                        onChange={() => onSelect(question.id, "A")}
+                      />
+                      {question.optionA}
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`question-${question.id}`}
+                        checked={answers[question.id] === "B"}
+                        onChange={() => onSelect(question.id, "B")}
+                      />
+                      {question.optionB}
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`question-${question.id}`}
+                        checked={answers[question.id] === "C"}
+                        onChange={() => onSelect(question.id, "C")}
+                      />
+                      {question.optionC}
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`question-${question.id}`}
+                        checked={answers[question.id] === "D"}
+                        onChange={() => onSelect(question.id, "D")}
+                      />
+                      {question.optionD}
+                    </label>
+                  </article>
+                ))}
+              </div>
+              <button className="primary-button" type="submit">
+                Submit assessment
+              </button>
+              {result ? (
+                <div className="result-card">
+                  <strong>
+                    Latest result: {result.score}/{result.totalQuestions}
+                  </strong>
+                  <p>{result.feedback}</p>
+                </div>
+              ) : null}
+            </form>
+          ) : (
+            <div className="empty-state">
+              <strong>Select an assessment</strong>
+              <p>Your tests live here. Complete one to update your tracked growth.</p>
+            </div>
+          )}
+        </div>
       </div>
+    </section>
+  );
+}
+
+function TrainingPanel({ resources }) {
+  return (
+    <section className="panel">
+      <SectionHeader title="Training Queue" description="Actionable resources to help you close the next gap." />
+      <div className="training-grid">
+        {resources.map((resource) => (
+          <article className="training-card" key={resource.id}>
+            <span className="chip">{resource.skillName}</span>
+            <h3>{resource.title}</h3>
+            <p>{resource.description}</p>
+            <div className="training-card__footer">
+              <span>{resource.type}</span>
+              <span>{resource.estimatedMinutes} min</span>
+            </div>
+            <a href={resource.url} target="_blank" rel="noreferrer">
+              Open resource
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function InsightsPanel({ items }) {
+  return (
+    <section className="panel">
+      <SectionHeader title="Insights" description="Signals pulled from your goals, tests, and training data." />
       <ul className="insight-list">
-        {insights.map((insight) => (
-          <li key={insight}>{insight}</li>
+        {items.map((item) => (
+          <li key={item}>{item}</li>
         ))}
       </ul>
     </section>
   );
 }
 
+function parseNumericFormValue(name, value) {
+  const numericFields = new Set(["confidenceScore", "targetScore", "priorityRank", "skillId"]);
+  return numericFields.has(name) && value !== "" ? Number(value) : value;
+}
+
 export default function App() {
+  const [token, setToken] = useState(() => localStorage.getItem("skillTrackerToken") || "");
+  const [authMode, setAuthMode] = useState("login");
+  const [authForm, setAuthForm] = useState({ fullName: "", email: "", password: "" });
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
+
+  const [profile, setProfile] = useState(null);
   const [dashboard, setDashboard] = useState(null);
+  const [skills, setSkills] = useState([]);
+  const [goals, setGoals] = useState([]);
+  const [assessments, setAssessments] = useState([]);
+  const [training, setTraining] = useState([]);
+  const [pageError, setPageError] = useState("");
+  const [skillForm, setSkillForm] = useState(initialSkillForm);
+  const [goalForm, setGoalForm] = useState(initialGoalForm);
+  const [savingSkill, setSavingSkill] = useState(false);
+  const [savingGoal, setSavingGoal] = useState(false);
+  const [activeAssessmentId, setActiveAssessmentId] = useState(null);
+  const [assessmentAnswers, setAssessmentAnswers] = useState({});
+  const [assessmentResult, setAssessmentResult] = useState(null);
+
+  async function loadWorkspace(activeToken) {
+    const [profileData, dashboardData, skillData, goalData, assessmentData, trainingData] = await Promise.all([
+      getProfile(activeToken),
+      getDashboard(activeToken),
+      getSkills(activeToken),
+      getGoals(activeToken),
+      getAssessments(activeToken),
+      getTraining(activeToken)
+    ]);
+
+    setProfile(profileData);
+    setDashboard(dashboardData);
+    setSkills(skillData);
+    setGoals(goalData);
+    setAssessments(assessmentData);
+    setTraining(trainingData);
+    setGoalForm((current) => ({ ...current, skillId: current.skillId || skillData[0]?.id || "" }));
+    if (!activeAssessmentId && assessmentData[0]) {
+      setActiveAssessmentId(assessmentData[0].id);
+    }
+  }
 
   useEffect(() => {
-    getDashboard().then(setDashboard);
-  }, []);
+    if (!token) {
+      return;
+    }
 
-  if (!dashboard) {
+    loadWorkspace(token).catch((error) => {
+      setPageError(error.message);
+      localStorage.removeItem("skillTrackerToken");
+      setToken("");
+    });
+  }, [token]);
+
+  function handleAuthFieldChange(event) {
+    const { name, value } = event.target;
+    setAuthForm((current) => ({ ...current, [name]: value }));
+  }
+
+  async function handleAuthSubmit(event) {
+    event.preventDefault();
+    setAuthLoading(true);
+    setAuthError("");
+
+    try {
+      const response =
+        authMode === "login" ? await login(authForm) : await register(authForm);
+      localStorage.setItem("skillTrackerToken", response.token);
+      setToken(response.token);
+      setProfile(response.user);
+    } catch (error) {
+      setAuthError(error.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  function handleSkillFieldChange(event) {
+    const { name, value } = event.target;
+    setSkillForm((current) => ({ ...current, [name]: parseNumericFormValue(name, value) }));
+  }
+
+  function handleGoalFieldChange(event) {
+    const { name, value } = event.target;
+    setGoalForm((current) => ({ ...current, [name]: parseNumericFormValue(name, value) }));
+  }
+
+  async function handleAddSkill(event) {
+    event.preventDefault();
+    setSavingSkill(true);
+    setPageError("");
+
+    try {
+      await createSkill(token, skillForm);
+      setSkillForm(initialSkillForm);
+      await loadWorkspace(token);
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setSavingSkill(false);
+    }
+  }
+
+  async function handleAddGoal(event) {
+    event.preventDefault();
+    setSavingGoal(true);
+    setPageError("");
+
+    try {
+      await createGoal(token, goalForm);
+      setGoalForm((current) => ({ ...initialGoalForm, skillId: current.skillId || skills[0]?.id || "" }));
+      await loadWorkspace(token);
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setSavingGoal(false);
+    }
+  }
+
+  function handleAssessmentAnswer(questionId, selectedOption) {
+    setAssessmentAnswers((current) => ({ ...current, [questionId]: selectedOption }));
+  }
+
+  async function handleAssessmentSubmit(assessmentId) {
+    const active = assessments.find((assessment) => assessment.id === assessmentId);
+    if (!active) {
+      return;
+    }
+
+    const hasUnanswered = active.questions.some((question) => !assessmentAnswers[question.id]);
+    if (hasUnanswered) {
+      setPageError("Answer every question before submitting the assessment.");
+      return;
+    }
+
+    const answers = active.questions.map((question) => ({
+      questionId: question.id,
+      selectedOption: assessmentAnswers[question.id]
+    }));
+
+    try {
+      setPageError("");
+      const result = await submitAssessment(token, assessmentId, answers);
+      setAssessmentResult(result);
+      await loadWorkspace(token);
+    } catch (error) {
+      setPageError(error.message);
+    }
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("skillTrackerToken");
+    setToken("");
+    setProfile(null);
+    setDashboard(null);
+    setSkills([]);
+    setGoals([]);
+    setAssessments([]);
+    setTraining([]);
+    setAssessmentResult(null);
+    setAssessmentAnswers({});
+  }
+
+  if (!token) {
+    return (
+      <main className="auth-shell">
+        <AuthPanel
+          mode={authMode}
+          form={authForm}
+          onChange={handleAuthFieldChange}
+          onSubmit={handleAuthSubmit}
+          onSwitch={() => setAuthMode((current) => (current === "login" ? "register" : "login"))}
+          loading={authLoading}
+          error={authError}
+        />
+      </main>
+    );
+  }
+
+  if (!dashboard || !profile) {
     return (
       <main className="app-shell loading-shell">
-        <p>Loading your growth dashboard...</p>
+        <p>Loading your workspace...</p>
       </main>
     );
   }
@@ -99,37 +625,81 @@ export default function App() {
   return (
     <main className="app-shell">
       <section className="hero">
-        <div className="hero__content">
-          <span className="eyebrow">Skill Tracker Application</span>
-          <h1>Build your career growth system, not just a to-do list.</h1>
+        <div className="hero__copy">
+          <span className="eyebrow">Authenticated Skill Workspace</span>
+          <h1>{profile.fullName}, this is your real growth system.</h1>
           <p>
-            A smart dashboard for tracking skills, targeting gaps, and planning deliberate learning in
-            a way that feels modern and portfolio-worthy.
+            Every skill, goal, assessment, and training resource in this dashboard belongs to your
+            account and updates through the Spring Boot API.
           </p>
         </div>
-        <div className="hero__stats">
-          <StatCard label="Tracked Skills" value={dashboard.totalSkills} accent="amber" />
-          <StatCard label="Active Goals" value={dashboard.activeGoals} accent="teal" />
-          <StatCard
-            label="Avg Confidence"
-            value={`${Math.round(dashboard.averageConfidenceScore)}%`}
-            accent="coral"
-          />
+        <div className="hero__actions">
+          <div className="hero__meta">
+            <span>{profile.email}</span>
+            <strong>{dashboard.userName}</strong>
+          </div>
+          <button className="secondary-button" onClick={handleLogout} type="button">
+            Sign out
+          </button>
         </div>
       </section>
 
-      <section className="stats-row">
-        <StatCard label="Completed Goals" value={dashboard.completedGoals} accent="teal" />
-        <StatCard label="Focus Skills" value={dashboard.prioritySkills.length} accent="amber" />
-        <StatCard label="Insight Signals" value={dashboard.insights.length} accent="coral" />
+      {pageError ? <p className="page-error">{pageError}</p> : null}
+
+      <section className="stats-grid">
+        <StatCard
+          label="Tracked skills"
+          value={dashboard.totalSkills}
+          helper="Owned by your account"
+          tone="amber"
+        />
+        <StatCard
+          label="Active goals"
+          value={dashboard.activeGoals}
+          helper="Still moving forward"
+          tone="teal"
+        />
+        <StatCard
+          label="Assessments taken"
+          value={dashboard.assessmentsTaken}
+          helper="Latest quiz history"
+          tone="coral"
+        />
+        <StatCard
+          label="Average confidence"
+          value={`${Math.round(dashboard.averageConfidence)}%`}
+          helper="Across all skills"
+          tone="indigo"
+        />
       </section>
 
-      <div className="content-grid">
-        <SkillList skills={dashboard.prioritySkills} />
-        <InsightPanel insights={dashboard.insights} />
-      </div>
+      <section className="workspace-grid">
+        <SkillForm form={skillForm} onChange={handleSkillFieldChange} onSubmit={handleAddSkill} loading={savingSkill} />
+        <GoalForm form={goalForm} skills={skills} onChange={handleGoalFieldChange} onSubmit={handleAddGoal} loading={savingGoal} />
+      </section>
 
-      <GoalTimeline goals={dashboard.upcomingGoals} />
+      <section className="workspace-grid workspace-grid--wide">
+        <SkillsTable skills={skills} />
+        <InsightsPanel items={dashboard.insights} />
+      </section>
+
+      <GoalList goals={goals} />
+
+      <AssessmentPanel
+        assessments={assessments}
+        activeAssessmentId={activeAssessmentId}
+        answers={assessmentAnswers}
+        onStart={(assessmentId) => {
+          setActiveAssessmentId(assessmentId);
+          setAssessmentResult(null);
+          setPageError("");
+        }}
+        onSelect={handleAssessmentAnswer}
+        onSubmit={handleAssessmentSubmit}
+        result={assessmentResult}
+      />
+
+      <TrainingPanel resources={training} />
     </main>
   );
 }

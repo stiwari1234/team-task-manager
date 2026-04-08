@@ -25,7 +25,7 @@ public class SkillController {
 
     @GetMapping
     public List<SkillResponse> getSkills() {
-        return skillService.getAllSkills();
+        return skillService.getMySkills();
     }
 
     @PostMapping

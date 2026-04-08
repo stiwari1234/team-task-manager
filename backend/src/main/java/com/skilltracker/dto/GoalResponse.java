@@ -5,11 +5,11 @@ import java.time.LocalDate;
 
 public record GoalResponse(
         Long id,
+        Long skillId,
+        String skillName,
         String title,
         String description,
         LocalDate targetDate,
-        GoalStatus status,
-        Long skillId,
-        String skillName
+        GoalStatus status
 ) {
 }

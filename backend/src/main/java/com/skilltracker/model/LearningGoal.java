@@ -1,5 +1,6 @@
 package com.skilltracker.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -28,14 +29,24 @@ public class LearningGoal {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id")
+    private AppUser user;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "skill_id")
+    private Skill skill;
+
+    @Column(nullable = false)
     private String title;
+
+    @Column(nullable = false, length = 1200)
     private String description;
+
+    @Column(nullable = false)
     private LocalDate targetDate;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private GoalStatus status;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "skill_id")
-    private Skill skill;
 }

@@ -9,6 +9,7 @@ public record SkillResponse(
         String category,
         ProficiencyLevel proficiencyLevel,
         Integer confidenceScore,
+        Integer targetScore,
         Integer priorityRank,
         LocalDate lastPracticedOn,
         String learningNote

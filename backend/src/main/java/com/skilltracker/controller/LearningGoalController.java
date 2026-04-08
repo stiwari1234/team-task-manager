@@ -17,20 +17,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/goals")
 public class LearningGoalController {
 
-    private final LearningGoalService learningGoalService;
+    private final LearningGoalService goalService;
 
-    public LearningGoalController(LearningGoalService learningGoalService) {
-        this.learningGoalService = learningGoalService;
+    public LearningGoalController(LearningGoalService goalService) {
+        this.goalService = goalService;
     }
 
     @GetMapping
     public List<GoalResponse> getGoals() {
-        return learningGoalService.getAllGoals();
+        return goalService.getMyGoals();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public GoalResponse createGoal(@Valid @RequestBody GoalRequest request) {
-        return learningGoalService.createGoal(request);
+        return goalService.createGoal(request);
     }
 }

@@ -2,20 +2,26 @@ spring:
   application:
     name: skill-tracker-backend
   datasource:
-    url: jdbc:h2:mem:skilltracker
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/SkillTrackerDB}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER_CLASS_NAME:org.postgresql.Driver}
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    open-in-view: false
     properties:
       hibernate:
         format_sql: true
-  h2:
-    console:
-      enabled: true
+    show-sql: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
 
 server:
   port: 8080
+
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET:skill-tracker-secret-key-skill-tracker-secret-key-2026}
+    expiration-ms: ${APP_JWT_EXPIRATION_MS:86400000}

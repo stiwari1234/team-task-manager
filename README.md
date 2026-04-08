@@ -1,91 +1,148 @@
 # Skill Tracker Application
 
-A modern full stack project built with Spring Boot and React.js to help users track skills, set learning goals, and visualize growth over time.
+Full stack `Skill Tracker Application` built with `Spring Boot`, `Spring Security`, `JWT`, `JPA`, `React`, and `PostgreSQL-ready` configuration.
 
-## Why This Project Is Valuable
+## What This Is Now
 
-This project goes beyond basic CRUD and targets a practical modern use case:
+This is no longer a static dashboard starter. The project now behaves like a real application:
 
-- Track technical and professional skills in one place
-- Measure confidence, priority, and last practiced date
-- Create learning goals with deadlines and progress status
-- Surface dashboard insights for focused upskilling
-- Provide a clean portfolio-ready product structure
+- user registration and login with JWT authentication
+- user-owned skills, goals, assessments, and training resources
+- database persistence with PostgreSQL support and H2 fallback for local development
+- dashboard insights based on real skill and assessment data
+- skill assessments that update confidence and proficiency
+- training resources that help users improve after weak scores
 
-## Proposed MVP
+## Modern Product Scope
 
-### Core features
+This version is designed to look relevant in the current market because it mixes:
 
-- Dashboard with profile summary, top priorities, and insights
-- Skill catalog with category, proficiency, confidence score, and trend notes
-- Learning goals linked to skills
-- Deadline and status tracking for learning plans
-- Starter analytics such as high-priority skills and skills needing attention
+- personal skill tracking
+- measurable self-assessment
+- guided training
+- secure account-based experience
+- backend architecture that reflects production patterns
 
-### Future-ready upgrades
+That makes it much stronger than a normal CRUD portfolio project.
 
-- JWT authentication and user-specific data
-- Resume/LinkedIn skill import
-- AI-generated learning recommendations
-- Progress history charts
-- Team mode for managers and mentors
+## Tech Stack
+
+### Backend
+
+- Java 21
+- Spring Boot 3
+- Spring Security
+- JWT authentication
+- Spring Data JPA
+- PostgreSQL
+- H2 for quick local fallback
+
+### Frontend
+
+- React
+- Vite
+- modern responsive dashboard UI
+- authenticated API integration
+
+## Main Features
+
+- Register and log in securely
+- Track skills with category, current confidence, target score, and priority
+- Create learning goals tied to specific skills
+- Take skill assessments
+- Update skill confidence based on test performance
+- Review training resources for focused improvement
+- See dashboard insights generated from goals, assessments, and skill gaps
+
+## Demo User
+
+The backend seeds a demo account on startup:
+
+- Email: `demo@skilltracker.dev`
+- Password: `password123`
 
 ## Project Structure
 
 ```text
 backend/   Spring Boot API
-frontend/  React + Vite client
+frontend/  React client
 ```
 
-## Backend Stack
+## Important Backend API Groups
 
-- Java 21+ compatible structure
-- Spring Boot
-- Spring Web
-- Spring Data JPA
-- H2 database
-- Validation
-
-## Frontend Stack
-
-- React
-- Vite
-- Modern CSS with a polished dashboard UI
-
-## Run Plan
-
-### Backend
-
-1. Install Maven or use Maven Wrapper files if added later
-2. Open the `backend` folder
-3. Run `mvn spring-boot:run`
-
-### Frontend
-
-1. Open the `frontend` folder
-2. Run `npm install`
-3. Run `npm run dev`
-
-## API Preview
-
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/auth/me`
 - `GET /api/dashboard`
 - `GET /api/skills`
 - `POST /api/skills`
 - `GET /api/goals`
 - `POST /api/goals`
+- `GET /api/assessments`
+- `POST /api/assessments/{id}/submit`
+- `GET /api/training`
 
-## What We Built In This Starter
+## Database Setup
 
-- Initial Spring Boot project structure
-- Seed data for skills and goals
-- Dashboard aggregation endpoint
-- React dashboard with cards, tables, and learning plan view
-- API service layer with local fallback data for smoother development
+The backend is configured to work in two ways:
 
-## Suggested Next Steps
+### Option 1: Quick local development
 
-1. Add authentication
-2. Add edit/delete flows on frontend
-3. Add progress history charts
-4. Replace H2 with PostgreSQL
-5. Deploy backend and frontend separately
+Uses in-memory H2 by default with no external database required.
+
+### Option 2: PostgreSQL
+
+A Docker Compose setup is included in [backend/docker-compose.yml](/Users/sumit/Documents/New%20project/backend/docker-compose.yml).
+
+Run PostgreSQL:
+
+```bash
+cd backend
+docker compose up -d
+```
+
+Then start the backend with environment variables:
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/skilltracker \
+SPRING_DATASOURCE_USERNAME=skilltracker \
+SPRING_DATASOURCE_PASSWORD=skilltracker \
+SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.postgresql.Driver
+```
+
+## Run Instructions
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+### Backend
+
+Maven is required to run the backend. If Maven is installed:
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+## What Was Verified
+
+- React dependencies installed successfully
+- Frontend production build passed with `npm run build`
+
+## What Could Not Be Verified Here
+
+- Backend compile/run was not executed in this environment because `mvn` is not installed locally
+
+## Best Next Steps
+
+1. Add update and delete flows for skills and goals
+2. Add role support such as mentor/admin
+3. Add richer question banks and generated quizzes
+4. Add progress charts and score history
+5. Add refresh tokens and stronger auth lifecycle handling
+6. Add tests for auth, dashboard, and assessment scoring

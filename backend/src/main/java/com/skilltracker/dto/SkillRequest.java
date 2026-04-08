@@ -12,6 +12,7 @@ public record SkillRequest(
         @NotBlank String category,
         @NotNull ProficiencyLevel proficiencyLevel,
         @NotNull @Min(1) @Max(100) Integer confidenceScore,
+        @NotNull @Min(1) @Max(100) Integer targetScore,
         @NotNull @Min(1) @Max(10) Integer priorityRank,
         LocalDate lastPracticedOn,
         String learningNote

@@ -2,6 +2,7 @@ package com.skilltracker.service;
 
 import com.skilltracker.dto.GoalRequest;
 import com.skilltracker.dto.GoalResponse;
+import com.skilltracker.model.AppUser;
 import com.skilltracker.model.LearningGoal;
 import com.skilltracker.model.Skill;
 import com.skilltracker.repository.LearningGoalRepository;
@@ -11,44 +12,52 @@ import org.springframework.stereotype.Service;
 @Service
 public class LearningGoalService {
 
-    private final LearningGoalRepository learningGoalRepository;
+    private final LearningGoalRepository goalRepository;
     private final SkillService skillService;
+    private final UserContextService userContextService;
 
-    public LearningGoalService(LearningGoalRepository learningGoalRepository, SkillService skillService) {
-        this.learningGoalRepository = learningGoalRepository;
+    public LearningGoalService(
+            LearningGoalRepository goalRepository,
+            SkillService skillService,
+            UserContextService userContextService
+    ) {
+        this.goalRepository = goalRepository;
         this.skillService = skillService;
+        this.userContextService = userContextService;
     }
 
-    public List<GoalResponse> getAllGoals() {
-        return learningGoalRepository.findAllByOrderByTargetDateAsc()
+    public List<GoalResponse> getMyGoals() {
+        AppUser user = userContextService.getCurrentUser();
+        return goalRepository.findByUserOrderByTargetDateAsc(user)
                 .stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     public GoalResponse createGoal(GoalRequest request) {
-        Skill skill = skillService.getSkillEntity(request.skillId());
-
-        LearningGoal learningGoal = LearningGoal.builder()
+        AppUser user = userContextService.getCurrentUser();
+        Skill skill = skillService.getOwnedSkill(request.skillId());
+        LearningGoal goal = goalRepository.save(LearningGoal.builder()
+                .user(user)
+                .skill(skill)
                 .title(request.title())
                 .description(request.description())
                 .targetDate(request.targetDate())
                 .status(request.status())
-                .skill(skill)
-                .build();
+                .build());
 
-        return toResponse(learningGoalRepository.save(learningGoal));
+        return toResponse(goal);
     }
 
     public GoalResponse toResponse(LearningGoal goal) {
         return new GoalResponse(
                 goal.getId(),
+                goal.getSkill().getId(),
+                goal.getSkill().getName(),
                 goal.getTitle(),
                 goal.getDescription(),
                 goal.getTargetDate(),
-                goal.getStatus(),
-                goal.getSkill().getId(),
-                goal.getSkill().getName()
+                goal.getStatus()
         );
     }
 }
