@@ -1,705 +1,777 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  createGoal,
-  createSkill,
-  getAssessments,
+  createProject,
+  createTask,
   getDashboard,
-  getGoals,
   getProfile,
-  getSkills,
-  getTraining,
+  getProjects,
+  getTasks,
+  getTeam,
   login,
   register,
-  submitAssessment
+  updateTaskStatus
 } from "./services/api";
 
-const initialSkillForm = {
-  name: "",
-  category: "Backend",
-  proficiencyLevel: "BEGINNER",
-  confidenceScore: 50,
-  targetScore: 80,
-  priorityRank: 3,
-  lastPracticedOn: "",
-  learningNote: ""
+const STATUSES = [
+  { value: "TODO", label: "To do" },
+  { value: "IN_PROGRESS", label: "In progress" },
+  { value: "REVIEW", label: "Review" },
+  { value: "DONE", label: "Done" }
+];
+
+const PRIORITIES = [
+  { value: "LOW", label: "Low" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "HIGH", label: "High" },
+  { value: "URGENT", label: "Urgent" }
+];
+
+const initialAuthForm = {
+  fullName: "",
+  email: "admin@taskmanager.dev",
+  password: "password123",
+  role: "MEMBER"
 };
 
-const initialGoalForm = {
-  skillId: "",
+const initialProjectForm = {
+  name: "",
+  description: "",
+  dueDate: "",
+  memberIds: []
+};
+
+const initialTaskForm = {
+  projectId: "",
   title: "",
   description: "",
-  targetDate: "",
-  status: "PLANNED"
+  assignedToId: "",
+  status: "TODO",
+  priority: "MEDIUM",
+  dueDate: ""
 };
+
+function formatDate(value) {
+  if (!value) {
+    return "No date";
+  }
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  }).format(new Date(`${value}T00:00:00`));
+}
+
+function statusLabel(value) {
+  return STATUSES.find((status) => status.value === value)?.label || value;
+}
+
+function priorityLabel(value) {
+  return PRIORITIES.find((priority) => priority.value === value)?.label || value;
+}
+
+function isAdmin(user) {
+  return user?.role === "ADMIN";
+}
+
+function AuthPanel({ mode, form, loading, error, onChange, onSubmit, onSwitch }) {
+  return (
+    <main className="auth-shell">
+      <section className="auth-layout">
+        <div className="auth-copy">
+          <p className="eyebrow">Team Task Manager</p>
+          <h1>Run projects, owners, due dates, and delivery status from one workspace.</h1>
+          <div className="demo-grid">
+            <div>
+              <span>Admin demo</span>
+              <strong>admin@taskmanager.dev</strong>
+            </div>
+            <div>
+              <span>Member demo</span>
+              <strong>maya@taskmanager.dev</strong>
+            </div>
+            <div>
+              <span>Password</span>
+              <strong>password123</strong>
+            </div>
+          </div>
+        </div>
+
+        <form className="auth-form" onSubmit={onSubmit}>
+          <p className="eyebrow eyebrow-soft">{mode === "login" ? "Login" : "Signup"}</p>
+          <h2>{mode === "login" ? "Welcome back" : "Create account"}</h2>
+
+          {mode === "register" ? (
+            <>
+              <label>
+                Full name
+                <input name="fullName" value={form.fullName} onChange={onChange} required />
+              </label>
+              <label>
+                Role
+                <select name="role" value={form.role} onChange={onChange}>
+                  <option value="MEMBER">Member</option>
+                  <option value="ADMIN">Admin</option>
+                </select>
+              </label>
+            </>
+          ) : null}
+
+          <label>
+            Email
+            <input name="email" type="email" value={form.email} onChange={onChange} required />
+          </label>
+          <label>
+            Password
+            <input name="password" type="password" value={form.password} onChange={onChange} required />
+          </label>
+
+          {error ? <p className="form-error">{error}</p> : null}
+
+          <button className="button button-primary" type="submit" disabled={loading}>
+            {loading ? "Working..." : mode === "login" ? "Enter workspace" : "Create account"}
+          </button>
+          <button className="button button-secondary" type="button" onClick={onSwitch}>
+            {mode === "login" ? "Create a new account" : "Use an existing account"}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
 
 function StatCard({ label, value, helper, tone }) {
   return (
-    <article className={`stat-card stat-card--${tone}`}>
-      <span className="stat-card__label">{label}</span>
-      <strong className="stat-card__value">{value}</strong>
-      <span className="stat-card__helper">{helper}</span>
+    <article className={`stat-card tone-${tone}`}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{helper}</small>
     </article>
   );
 }
 
-function AuthPanel({ mode, form, onChange, onSubmit, onSwitch, loading, error }) {
+function Dashboard({ dashboard }) {
+  const summary = dashboard?.summary;
+
+  if (!summary) {
+    return null;
+  }
+
   return (
-    <section className="auth-card">
-      <div className="auth-card__copy">
-        <span className="eyebrow">Skill Tracker</span>
-        <h1>Track skills, take tests, and train with purpose.</h1>
-        <p>
-          Build a genuine career operating system with secure login, skill ownership, learning goals,
-          assessments, and targeted practice resources.
-        </p>
-        <div className="auth-card__highlights">
-          <span>User accounts</span>
-          <span>Real database flow</span>
-          <span>Assessment-driven growth</span>
+    <section className="panel dashboard-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">Dashboard</p>
+          <h2>Delivery health</h2>
         </div>
-        <p className="demo-hint">
-          Demo account: <strong>demo@skilltracker.dev</strong> / <strong>password123</strong>
-        </p>
+        <div className="completion-ring">
+          <strong>{summary.completionRate}%</strong>
+          <span>complete</span>
+        </div>
       </div>
 
-      <form className="auth-form" onSubmit={onSubmit}>
-        <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
-        {mode === "register" ? (
-          <label>
-            Full name
-            <input name="fullName" value={form.fullName || ""} onChange={onChange} required />
-          </label>
-        ) : null}
-        <label>
-          Email
-          <input name="email" type="email" value={form.email} onChange={onChange} required />
-        </label>
-        <label>
-          Password
-          <input name="password" type="password" value={form.password} onChange={onChange} required />
-        </label>
-        {error ? <p className="form-error">{error}</p> : null}
-        <button className="primary-button" type="submit" disabled={loading}>
-          {loading ? "Working..." : mode === "login" ? "Sign in" : "Create account"}
-        </button>
-        <button className="secondary-button" type="button" onClick={onSwitch}>
-          {mode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
-        </button>
-      </form>
-    </section>
-  );
-}
-
-function SectionHeader({ title, description, action }) {
-  return (
-    <div className="section-header">
-      <div>
-        <h2>{title}</h2>
-        <p>{description}</p>
+      <div className="stats-grid">
+        <StatCard label="Projects" value={summary.totalProjects} helper="Visible workspaces" tone="blue" />
+        <StatCard label="Tasks" value={summary.totalTasks} helper={`${summary.assignedToMe} assigned to you`} tone="green" />
+        <StatCard label="Overdue" value={summary.overdueTasks} helper="Open past due" tone="red" />
+        <StatCard label="Due soon" value={summary.dueSoonTasks} helper="Next 7 days" tone="amber" />
       </div>
-      {action}
-    </div>
-  );
-}
 
-function SkillForm({ form, onChange, onSubmit, loading }) {
-  return (
-    <form className="panel panel--form" onSubmit={onSubmit}>
-      <SectionHeader title="Add Skill" description="Add a tracked skill and generate a practice path." />
-      <div className="form-grid">
-        <label>
-          Skill name
-          <input name="name" value={form.name} onChange={onChange} required />
-        </label>
-        <label>
-          Category
-          <select name="category" value={form.category} onChange={onChange}>
-            <option>Backend</option>
-            <option>Frontend</option>
-            <option>Database</option>
-            <option>DevOps</option>
-            <option>Testing</option>
-            <option>System Design</option>
-          </select>
-        </label>
-        <label>
-          Level
-          <select name="proficiencyLevel" value={form.proficiencyLevel} onChange={onChange}>
-            <option>BEGINNER</option>
-            <option>INTERMEDIATE</option>
-            <option>ADVANCED</option>
-            <option>EXPERT</option>
-          </select>
-        </label>
-        <label>
-          Confidence score
-          <input
-            name="confidenceScore"
-            type="number"
-            min="1"
-            max="100"
-            value={form.confidenceScore}
-            onChange={onChange}
-            required
-          />
-        </label>
-        <label>
-          Target score
-          <input
-            name="targetScore"
-            type="number"
-            min="1"
-            max="100"
-            value={form.targetScore}
-            onChange={onChange}
-            required
-          />
-        </label>
-        <label>
-          Priority rank
-          <input
-            name="priorityRank"
-            type="number"
-            min="1"
-            max="10"
-            value={form.priorityRank}
-            onChange={onChange}
-            required
-          />
-        </label>
-        <label>
-          Last practiced
-          <input name="lastPracticedOn" type="date" value={form.lastPracticedOn} onChange={onChange} />
-        </label>
-        <label className="form-grid__wide">
-          Learning note
-          <textarea name="learningNote" rows="3" value={form.learningNote} onChange={onChange} />
-        </label>
+      <div className="status-strip">
+        <span>To do: {summary.todoTasks}</span>
+        <span>In progress: {summary.inProgressTasks}</span>
+        <span>Review: {summary.reviewTasks}</span>
+        <span>Done: {summary.completedTasks}</span>
       </div>
-      <button className="primary-button" type="submit" disabled={loading}>
-        {loading ? "Saving..." : "Add skill"}
-      </button>
-    </form>
-  );
-}
 
-function GoalForm({ form, skills, onChange, onSubmit, loading }) {
-  return (
-    <form className="panel panel--form" onSubmit={onSubmit}>
-      <SectionHeader title="Create Goal" description="Turn skill growth into a concrete deadline-driven plan." />
-      <div className="form-grid">
-        <label>
-          Skill
-          <select name="skillId" value={form.skillId} onChange={onChange} required>
-            <option value="">Select a skill</option>
-            {skills.map((skill) => (
-              <option key={skill.id} value={skill.id}>
-                {skill.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Status
-          <select name="status" value={form.status} onChange={onChange}>
-            <option>PLANNED</option>
-            <option>IN_PROGRESS</option>
-            <option>COMPLETED</option>
-            <option>ON_HOLD</option>
-          </select>
-        </label>
-        <label className="form-grid__wide">
-          Goal title
-          <input name="title" value={form.title} onChange={onChange} required />
-        </label>
-        <label className="form-grid__wide">
-          Description
-          <textarea name="description" rows="3" value={form.description} onChange={onChange} required />
-        </label>
-        <label>
-          Target date
-          <input name="targetDate" type="date" value={form.targetDate} onChange={onChange} required />
-        </label>
-      </div>
-      <button className="primary-button" type="submit" disabled={loading || skills.length === 0}>
-        {loading ? "Saving..." : "Create goal"}
-      </button>
-    </form>
-  );
-}
-
-function SkillsTable({ skills }) {
-  return (
-    <section className="panel">
-      <SectionHeader title="Tracked Skills" description="This is your real user-owned skill inventory." />
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Skill</th>
-              <th>Category</th>
-              <th>Level</th>
-              <th>Confidence</th>
-              <th>Target</th>
-              <th>Priority</th>
-            </tr>
-          </thead>
-          <tbody>
-            {skills.map((skill) => (
-              <tr key={skill.id}>
-                <td>
-                  <strong>{skill.name}</strong>
-                  <span className="table-note">{skill.learningNote || "No note yet"}</span>
-                </td>
-                <td>{skill.category}</td>
-                <td>{skill.proficiencyLevel}</td>
-                <td>{skill.confidenceScore}%</td>
-                <td>{skill.targetScore}%</td>
-                <td>P{skill.priorityRank}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-function GoalList({ goals }) {
-  return (
-    <section className="panel">
-      <SectionHeader title="Goals" description="Focused milestones for the next stretch of growth." />
-      <div className="stack-list">
-        {goals.map((goal) => (
-          <article className="goal-card" key={goal.id}>
-            <div>
-              <span className={`badge badge--${goal.status.toLowerCase()}`}>{goal.status.replace("_", " ")}</span>
-              <h3>{goal.title}</h3>
-              <p>{goal.description}</p>
-            </div>
-            <div className="goal-card__aside">
-              <span>{goal.skillName}</span>
-              <strong>{goal.targetDate}</strong>
-            </div>
-          </article>
+      <div className="insight-list">
+        {dashboard.insights.map((insight) => (
+          <p key={insight}>{insight}</p>
         ))}
       </div>
     </section>
   );
 }
 
-function AssessmentPanel({ assessments, activeAssessmentId, answers, onStart, onSelect, onSubmit, result }) {
-  const active = assessments.find((assessment) => assessment.id === activeAssessmentId) || null;
-
+function ProjectForm({ form, team, submitting, onChange, onMemberToggle, onSubmit }) {
   return (
-    <section className="panel">
-      <SectionHeader title="Assessments" description="Test yourself and let scores update your skill confidence." />
-      <div className="assessment-layout">
-        <div className="assessment-list">
-          {assessments.map((assessment) => (
-            <button
-              className={`assessment-card ${assessment.id === activeAssessmentId ? "assessment-card--active" : ""}`}
-              key={assessment.id}
-              onClick={() => onStart(assessment.id)}
-              type="button"
-            >
-              <span>{assessment.skillName}</span>
-              <strong>{assessment.title}</strong>
-              <small>
-                {assessment.difficulty} • {assessment.questionCount} questions
-              </small>
-            </button>
+    <form className="panel form-panel" onSubmit={onSubmit}>
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">Admin</p>
+          <h2>New project</h2>
+        </div>
+      </div>
+
+      <label>
+        Project name
+        <input name="name" value={form.name} onChange={onChange} required maxLength={140} />
+      </label>
+      <label>
+        Due date
+        <input name="dueDate" type="date" value={form.dueDate} onChange={onChange} />
+      </label>
+      <label className="wide-field">
+        Description
+        <textarea name="description" value={form.description} onChange={onChange} rows="3" maxLength={1200} />
+      </label>
+
+      <div className="checkbox-group wide-field">
+        <span>Team members</span>
+        <div className="checkbox-list">
+          {team.map((member) => (
+            <label className="check-row" key={member.id}>
+              <input
+                type="checkbox"
+                checked={form.memberIds.includes(member.id)}
+                onChange={() => onMemberToggle(member.id)}
+              />
+              <span>{member.fullName}</span>
+              <small>{member.role}</small>
+            </label>
           ))}
         </div>
+      </div>
 
-        <div className="assessment-detail">
-          {active ? (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                onSubmit(active.id);
-              }}
-            >
-              <h3>{active.title}</h3>
-              <p className="muted-copy">Answer every question, submit once, and review your training advice.</p>
-              <div className="stack-list">
-                {active.questions.map((question, index) => (
-                  <article className="question-card" key={question.id}>
-                    <strong>
-                      {index + 1}. {question.prompt}
-                    </strong>
-                    <label>
-                      <input
-                        type="radio"
-                        name={`question-${question.id}`}
-                        checked={answers[question.id] === "A"}
-                        onChange={() => onSelect(question.id, "A")}
-                      />
-                      {question.optionA}
-                    </label>
-                    <label>
-                      <input
-                        type="radio"
-                        name={`question-${question.id}`}
-                        checked={answers[question.id] === "B"}
-                        onChange={() => onSelect(question.id, "B")}
-                      />
-                      {question.optionB}
-                    </label>
-                    <label>
-                      <input
-                        type="radio"
-                        name={`question-${question.id}`}
-                        checked={answers[question.id] === "C"}
-                        onChange={() => onSelect(question.id, "C")}
-                      />
-                      {question.optionC}
-                    </label>
-                    <label>
-                      <input
-                        type="radio"
-                        name={`question-${question.id}`}
-                        checked={answers[question.id] === "D"}
-                        onChange={() => onSelect(question.id, "D")}
-                      />
-                      {question.optionD}
-                    </label>
-                  </article>
-                ))}
-              </div>
-              <button className="primary-button" type="submit">
-                Submit assessment
-              </button>
-              {result ? (
-                <div className="result-card">
-                  <strong>
-                    Latest result: {result.score}/{result.totalQuestions}
-                  </strong>
-                  <p>{result.feedback}</p>
-                </div>
-              ) : null}
-            </form>
-          ) : (
-            <div className="empty-state">
-              <strong>Select an assessment</strong>
-              <p>Your tests live here. Complete one to update your tracked growth.</p>
-            </div>
-          )}
+      <button className="button button-primary wide-field" type="submit" disabled={submitting}>
+        {submitting ? "Creating..." : "Create project"}
+      </button>
+    </form>
+  );
+}
+
+function TaskForm({ form, projects, assignableUsers, submitting, onChange, onSubmit }) {
+  return (
+    <form className="panel form-panel" onSubmit={onSubmit}>
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">Admin</p>
+          <h2>New task</h2>
         </div>
       </div>
-    </section>
+
+      <label className="wide-field">
+        Project
+        <select name="projectId" value={form.projectId} onChange={onChange} required>
+          <option value="">Select project</option>
+          {projects.map((project) => (
+            <option value={project.id} key={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="wide-field">
+        Task title
+        <input name="title" value={form.title} onChange={onChange} required maxLength={160} />
+      </label>
+      <label className="wide-field">
+        Description
+        <textarea name="description" value={form.description} onChange={onChange} rows="3" maxLength={1400} />
+      </label>
+      <label>
+        Assign to
+        <select name="assignedToId" value={form.assignedToId} onChange={onChange} required>
+          <option value="">Select member</option>
+          {assignableUsers.map((member) => (
+            <option value={member.id} key={member.id}>
+              {member.fullName}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Status
+        <select name="status" value={form.status} onChange={onChange}>
+          {STATUSES.map((status) => (
+            <option value={status.value} key={status.value}>
+              {status.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Priority
+        <select name="priority" value={form.priority} onChange={onChange}>
+          {PRIORITIES.map((priority) => (
+            <option value={priority.value} key={priority.value}>
+              {priority.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Due date
+        <input name="dueDate" type="date" value={form.dueDate} onChange={onChange} required />
+      </label>
+
+      <button className="button button-primary wide-field" type="submit" disabled={submitting}>
+        {submitting ? "Creating..." : "Create task"}
+      </button>
+    </form>
   );
 }
 
-function TrainingPanel({ resources }) {
+function ProjectList({ projects }) {
   return (
     <section className="panel">
-      <SectionHeader title="Training Queue" description="Actionable resources to help you close the next gap." />
-      <div className="training-grid">
-        {resources.map((resource) => (
-          <article className="training-card" key={resource.id}>
-            <span className="chip">{resource.skillName}</span>
-            <h3>{resource.title}</h3>
-            <p>{resource.description}</p>
-            <div className="training-card__footer">
-              <span>{resource.type}</span>
-              <span>{resource.estimatedMinutes} min</span>
-            </div>
-            <a href={resource.url} target="_blank" rel="noreferrer">
-              Open resource
-            </a>
-          </article>
-        ))}
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">Projects</p>
+          <h2>Progress</h2>
+        </div>
+      </div>
+
+      <div className="project-list">
+        {projects.length === 0 ? (
+          <div className="empty-state">No projects available.</div>
+        ) : (
+          projects.map((project) => (
+            <article className="project-card" key={project.id}>
+              <div className="project-card-top">
+                <div>
+                  <h3>{project.name}</h3>
+                  <p>{project.description || "No description"}</p>
+                </div>
+                <span className={project.overdueTasks > 0 ? "badge badge-red" : "badge badge-green"}>
+                  {project.progress}%
+                </span>
+              </div>
+              <div className="progress-track">
+                <span style={{ width: `${project.progress}%` }} />
+              </div>
+              <div className="project-meta">
+                <span>Due {formatDate(project.dueDate)}</span>
+                <span>{project.totalTasks} tasks</span>
+                <span>{project.members.length} members</span>
+              </div>
+            </article>
+          ))
+        )}
       </div>
     </section>
   );
 }
 
-function InsightsPanel({ items }) {
+function TaskCard({ task, user, updatingId, onStatusChange }) {
+  const canUpdate = isAdmin(user) || task.assignedTo.id === user?.id;
+
   return (
-    <section className="panel">
-      <SectionHeader title="Insights" description="Signals pulled from your goals, tests, and training data." />
-      <ul className="insight-list">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
+    <article className={`task-card ${task.overdue ? "task-card-overdue" : ""}`}>
+      <div className="task-card-top">
+        <span className={`priority priority-${task.priority.toLowerCase()}`}>{priorityLabel(task.priority)}</span>
+        {task.overdue ? <span className="badge badge-red">Overdue</span> : null}
+      </div>
+      <h3>{task.title}</h3>
+      <p>{task.description || "No description"}</p>
+      <div className="task-meta">
+        <span>{task.projectName}</span>
+        <span>{task.assignedTo.fullName}</span>
+        <span>{formatDate(task.dueDate)}</span>
+      </div>
+      <label className="status-control">
+        Status
+        <select
+          value={task.status}
+          onChange={(event) => onStatusChange(task.id, event.target.value)}
+          disabled={!canUpdate || updatingId === task.id}
+        >
+          {STATUSES.map((status) => (
+            <option value={status.value} key={status.value}>
+              {status.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </article>
+  );
+}
+
+function TaskBoard({ tasks, user, updatingId, onStatusChange }) {
+  return (
+    <section className="board">
+      {STATUSES.map((status) => {
+        const columnTasks = tasks.filter((task) => task.status === status.value);
+
+        return (
+          <div className="board-column" key={status.value}>
+            <div className="column-heading">
+              <h2>{status.label}</h2>
+              <span>{columnTasks.length}</span>
+            </div>
+            <div className="task-stack">
+              {columnTasks.length === 0 ? (
+                <div className="empty-state compact">No tasks</div>
+              ) : (
+                columnTasks.map((task) => (
+                  <TaskCard
+                    task={task}
+                    user={user}
+                    updatingId={updatingId}
+                    onStatusChange={onStatusChange}
+                    key={task.id}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        );
+      })}
     </section>
   );
 }
 
-function parseNumericFormValue(name, value) {
-  const numericFields = new Set(["confidenceScore", "targetScore", "priorityRank", "skillId"]);
-  return numericFields.has(name) && value !== "" ? Number(value) : value;
+function Filters({ filters, projects, onChange }) {
+  return (
+    <section className="toolbar">
+      <label>
+        Search
+        <input name="search" value={filters.search} onChange={onChange} placeholder="Task or assignee" />
+      </label>
+      <label>
+        Project
+        <select name="projectId" value={filters.projectId} onChange={onChange}>
+          <option value="">All projects</option>
+          {projects.map((project) => (
+            <option value={project.id} key={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Owner
+        <select name="mine" value={filters.mine} onChange={onChange}>
+          <option value="">All visible</option>
+          <option value="true">Assigned to me</option>
+        </select>
+      </label>
+    </section>
+  );
+}
+
+function TeamPanel({ team }) {
+  return (
+    <section className="panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">Team</p>
+          <h2>Members</h2>
+        </div>
+      </div>
+      <div className="team-list">
+        {team.map((member) => (
+          <div className="team-row" key={member.id}>
+            <div>
+              <strong>{member.fullName}</strong>
+              <span>{member.email}</span>
+            </div>
+            <span className={member.role === "ADMIN" ? "badge badge-blue" : "badge"}>{member.role}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export default function App() {
-  const [token, setToken] = useState(() => localStorage.getItem("skillTrackerToken") || "");
+  const [token, setToken] = useState(() => localStorage.getItem("team-task-token") || "");
+  const [user, setUser] = useState(null);
   const [authMode, setAuthMode] = useState("login");
-  const [authForm, setAuthForm] = useState({ fullName: "", email: "", password: "" });
-  const [authLoading, setAuthLoading] = useState(false);
+  const [authForm, setAuthForm] = useState(initialAuthForm);
   const [authError, setAuthError] = useState("");
-
-  const [profile, setProfile] = useState(null);
-  const [dashboard, setDashboard] = useState(null);
-  const [skills, setSkills] = useState([]);
-  const [goals, setGoals] = useState([]);
-  const [assessments, setAssessments] = useState([]);
-  const [training, setTraining] = useState([]);
+  const [loading, setLoading] = useState(Boolean(token));
+  const [submitting, setSubmitting] = useState(false);
   const [pageError, setPageError] = useState("");
-  const [skillForm, setSkillForm] = useState(initialSkillForm);
-  const [goalForm, setGoalForm] = useState(initialGoalForm);
-  const [savingSkill, setSavingSkill] = useState(false);
-  const [savingGoal, setSavingGoal] = useState(false);
-  const [activeAssessmentId, setActiveAssessmentId] = useState(null);
-  const [assessmentAnswers, setAssessmentAnswers] = useState({});
-  const [assessmentResult, setAssessmentResult] = useState(null);
+  const [dashboard, setDashboard] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [team, setTeam] = useState([]);
+  const [projectForm, setProjectForm] = useState(initialProjectForm);
+  const [taskForm, setTaskForm] = useState(initialTaskForm);
+  const [filters, setFilters] = useState({ search: "", projectId: "", mine: "" });
+  const [updatingId, setUpdatingId] = useState(null);
 
-  async function loadWorkspace(activeToken) {
-    const [profileData, dashboardData, skillData, goalData, assessmentData, trainingData] = await Promise.all([
-      getProfile(activeToken),
-      getDashboard(activeToken),
-      getSkills(activeToken),
-      getGoals(activeToken),
-      getAssessments(activeToken),
-      getTraining(activeToken)
-    ]);
+  async function loadWorkspace(activeToken = token) {
+    setLoading(true);
+    setPageError("");
+    try {
+      const [profile, dashboardData, projectData, taskData, teamData] = await Promise.all([
+        getProfile(activeToken),
+        getDashboard(activeToken),
+        getProjects(activeToken),
+        getTasks(activeToken),
+        getTeam(activeToken)
+      ]);
 
-    setProfile(profileData);
-    setDashboard(dashboardData);
-    setSkills(skillData);
-    setGoals(goalData);
-    setAssessments(assessmentData);
-    setTraining(trainingData);
-    setGoalForm((current) => ({ ...current, skillId: current.skillId || skillData[0]?.id || "" }));
-    if (!activeAssessmentId && assessmentData[0]) {
-      setActiveAssessmentId(assessmentData[0].id);
+      setUser(profile);
+      setDashboard(dashboardData);
+      setProjects(projectData);
+      setTasks(taskData);
+      setTeam(teamData);
+    } catch (error) {
+      localStorage.removeItem("team-task-token");
+      setToken("");
+      setUser(null);
+      setAuthError(error.message);
+    } finally {
+      setLoading(false);
     }
   }
 
   useEffect(() => {
-    if (!token) {
-      return;
+    if (token) {
+      loadWorkspace(token);
     }
+  }, []);
 
-    loadWorkspace(token).catch((error) => {
-      setPageError(error.message);
-      localStorage.removeItem("skillTrackerToken");
-      setToken("");
+  useEffect(() => {
+    if (!taskForm.projectId && projects.length > 0) {
+      const firstProject = projects[0];
+      setTaskForm((current) => ({
+        ...current,
+        projectId: String(firstProject.id),
+        assignedToId: firstProject.members[0] ? String(firstProject.members[0].id) : ""
+      }));
+    }
+  }, [projects, taskForm.projectId]);
+
+  const assignableUsers = useMemo(() => {
+    const project = projects.find((item) => String(item.id) === String(taskForm.projectId));
+    return project?.members?.length ? project.members : team;
+  }, [projects, taskForm.projectId, team]);
+
+  const filteredTasks = useMemo(() => {
+    const search = filters.search.trim().toLowerCase();
+    return tasks.filter((task) => {
+      const matchesSearch =
+        !search ||
+        task.title.toLowerCase().includes(search) ||
+        task.projectName.toLowerCase().includes(search) ||
+        task.assignedTo.fullName.toLowerCase().includes(search);
+      const matchesProject = !filters.projectId || String(task.projectId) === String(filters.projectId);
+      const matchesMine = !filters.mine || task.assignedTo.id === user?.id;
+      return matchesSearch && matchesProject && matchesMine;
     });
-  }, [token]);
+  }, [tasks, filters, user]);
 
-  function handleAuthFieldChange(event) {
+  function handleLogout() {
+    localStorage.removeItem("team-task-token");
+    setToken("");
+    setUser(null);
+    setDashboard(null);
+    setProjects([]);
+    setTasks([]);
+  }
+
+  function handleAuthChange(event) {
     const { name, value } = event.target;
     setAuthForm((current) => ({ ...current, [name]: value }));
   }
 
   async function handleAuthSubmit(event) {
     event.preventDefault();
-    setAuthLoading(true);
+    setSubmitting(true);
     setAuthError("");
 
     try {
-      const response =
-        authMode === "login" ? await login(authForm) : await register(authForm);
-      localStorage.setItem("skillTrackerToken", response.token);
+      const payload =
+        authMode === "login"
+          ? { email: authForm.email, password: authForm.password }
+          : {
+              fullName: authForm.fullName,
+              email: authForm.email,
+              password: authForm.password,
+              role: authForm.role
+            };
+      const response = authMode === "login" ? await login(payload) : await register(payload);
+      localStorage.setItem("team-task-token", response.token);
       setToken(response.token);
-      setProfile(response.user);
+      setUser(response.user);
+      await loadWorkspace(response.token);
     } catch (error) {
       setAuthError(error.message);
     } finally {
-      setAuthLoading(false);
+      setSubmitting(false);
     }
   }
 
-  function handleSkillFieldChange(event) {
+  function handleProjectChange(event) {
     const { name, value } = event.target;
-    setSkillForm((current) => ({ ...current, [name]: parseNumericFormValue(name, value) }));
+    setProjectForm((current) => ({ ...current, [name]: value }));
   }
 
-  function handleGoalFieldChange(event) {
-    const { name, value } = event.target;
-    setGoalForm((current) => ({ ...current, [name]: parseNumericFormValue(name, value) }));
-  }
-
-  async function handleAddSkill(event) {
-    event.preventDefault();
-    setSavingSkill(true);
-    setPageError("");
-
-    try {
-      await createSkill(token, skillForm);
-      setSkillForm(initialSkillForm);
-      await loadWorkspace(token);
-    } catch (error) {
-      setPageError(error.message);
-    } finally {
-      setSavingSkill(false);
-    }
-  }
-
-  async function handleAddGoal(event) {
-    event.preventDefault();
-    setSavingGoal(true);
-    setPageError("");
-
-    try {
-      await createGoal(token, goalForm);
-      setGoalForm((current) => ({ ...initialGoalForm, skillId: current.skillId || skills[0]?.id || "" }));
-      await loadWorkspace(token);
-    } catch (error) {
-      setPageError(error.message);
-    } finally {
-      setSavingGoal(false);
-    }
-  }
-
-  function handleAssessmentAnswer(questionId, selectedOption) {
-    setAssessmentAnswers((current) => ({ ...current, [questionId]: selectedOption }));
-  }
-
-  async function handleAssessmentSubmit(assessmentId) {
-    const active = assessments.find((assessment) => assessment.id === assessmentId);
-    if (!active) {
-      return;
-    }
-
-    const hasUnanswered = active.questions.some((question) => !assessmentAnswers[question.id]);
-    if (hasUnanswered) {
-      setPageError("Answer every question before submitting the assessment.");
-      return;
-    }
-
-    const answers = active.questions.map((question) => ({
-      questionId: question.id,
-      selectedOption: assessmentAnswers[question.id]
+  function handleProjectMemberToggle(memberId) {
+    setProjectForm((current) => ({
+      ...current,
+      memberIds: current.memberIds.includes(memberId)
+        ? current.memberIds.filter((id) => id !== memberId)
+        : [...current.memberIds, memberId]
     }));
+  }
+
+  async function handleCreateProject(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setPageError("");
 
     try {
-      setPageError("");
-      const result = await submitAssessment(token, assessmentId, answers);
-      setAssessmentResult(result);
+      await createProject(token, {
+        ...projectForm,
+        dueDate: projectForm.dueDate || null
+      });
+      setProjectForm(initialProjectForm);
       await loadWorkspace(token);
     } catch (error) {
       setPageError(error.message);
+    } finally {
+      setSubmitting(false);
     }
   }
 
-  function handleLogout() {
-    localStorage.removeItem("skillTrackerToken");
-    setToken("");
-    setProfile(null);
-    setDashboard(null);
-    setSkills([]);
-    setGoals([]);
-    setAssessments([]);
-    setTraining([]);
-    setAssessmentResult(null);
-    setAssessmentAnswers({});
+  function handleTaskChange(event) {
+    const { name, value } = event.target;
+    setTaskForm((current) => {
+      if (name !== "projectId") {
+        return { ...current, [name]: value };
+      }
+
+      const nextProject = projects.find((project) => String(project.id) === String(value));
+      return {
+        ...current,
+        projectId: value,
+        assignedToId: nextProject?.members?.[0] ? String(nextProject.members[0].id) : ""
+      };
+    });
   }
 
-  if (!token) {
+  async function handleCreateTask(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setPageError("");
+
+    try {
+      await createTask(token, {
+        ...taskForm,
+        projectId: Number(taskForm.projectId),
+        assignedToId: Number(taskForm.assignedToId)
+      });
+      setTaskForm((current) => ({
+        ...initialTaskForm,
+        projectId: current.projectId,
+        assignedToId: current.assignedToId
+      }));
+      await loadWorkspace(token);
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleStatusChange(taskId, status) {
+    setUpdatingId(taskId);
+    setPageError("");
+
+    try {
+      const updatedTask = await updateTaskStatus(token, taskId, status);
+      setTasks((current) => current.map((task) => (task.id === taskId ? updatedTask : task)));
+      const [dashboardData, projectData] = await Promise.all([getDashboard(token), getProjects(token)]);
+      setDashboard(dashboardData);
+      setProjects(projectData);
+    } catch (error) {
+      setPageError(error.message);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  function handleFilterChange(event) {
+    const { name, value } = event.target;
+    setFilters((current) => ({ ...current, [name]: value }));
+  }
+
+  if (!token || !user) {
     return (
-      <main className="auth-shell">
-        <AuthPanel
-          mode={authMode}
-          form={authForm}
-          onChange={handleAuthFieldChange}
-          onSubmit={handleAuthSubmit}
-          onSwitch={() => setAuthMode((current) => (current === "login" ? "register" : "login"))}
-          loading={authLoading}
-          error={authError}
-        />
-      </main>
+      <AuthPanel
+        mode={authMode}
+        form={authForm}
+        loading={submitting}
+        error={authError}
+        onChange={handleAuthChange}
+        onSubmit={handleAuthSubmit}
+        onSwitch={() => {
+          setAuthMode((current) => (current === "login" ? "register" : "login"));
+          setAuthError("");
+        }}
+      />
     );
   }
 
-  if (!dashboard || !profile) {
+  if (loading) {
     return (
-      <main className="app-shell loading-shell">
-        <p>Loading your workspace...</p>
+      <main className="loading-shell">
+        <div className="loader" />
       </main>
     );
   }
 
   return (
     <main className="app-shell">
-      <section className="hero">
-        <div className="hero__copy">
-          <span className="eyebrow">Authenticated Skill Workspace</span>
-          <h1>{profile.fullName}, this is your real growth system.</h1>
-          <p>
-            Every skill, goal, assessment, and training resource in this dashboard belongs to your
-            account and updates through the Spring Boot API.
-          </p>
+      <header className="topbar">
+        <div>
+          <p className="eyebrow">Team Task Manager</p>
+          <h1>{user.fullName}</h1>
         </div>
-        <div className="hero__actions">
-          <div className="hero__meta">
-            <span>{profile.email}</span>
-            <strong>{dashboard.userName}</strong>
-          </div>
-          <button className="secondary-button" onClick={handleLogout} type="button">
-            Sign out
+        <div className="topbar-actions">
+          <span className={isAdmin(user) ? "badge badge-blue" : "badge"}>{user.role}</span>
+          <button className="button button-secondary" onClick={handleLogout}>
+            Logout
           </button>
         </div>
-      </section>
+      </header>
 
       {pageError ? <p className="page-error">{pageError}</p> : null}
 
-      <section className="stats-grid">
-        <StatCard
-          label="Tracked skills"
-          value={dashboard.totalSkills}
-          helper="Owned by your account"
-          tone="amber"
-        />
-        <StatCard
-          label="Active goals"
-          value={dashboard.activeGoals}
-          helper="Still moving forward"
-          tone="teal"
-        />
-        <StatCard
-          label="Assessments taken"
-          value={dashboard.assessmentsTaken}
-          helper="Latest quiz history"
-          tone="coral"
-        />
-        <StatCard
-          label="Average confidence"
-          value={`${Math.round(dashboard.averageConfidence)}%`}
-          helper="Across all skills"
-          tone="indigo"
-        />
+      <Dashboard dashboard={dashboard} />
+
+      <div className="workspace-grid">
+        <ProjectList projects={projects} />
+        <TeamPanel team={team} />
+      </div>
+
+      {isAdmin(user) ? (
+        <div className="admin-grid">
+          <ProjectForm
+            form={projectForm}
+            team={team}
+            submitting={submitting}
+            onChange={handleProjectChange}
+            onMemberToggle={handleProjectMemberToggle}
+            onSubmit={handleCreateProject}
+          />
+          <TaskForm
+            form={taskForm}
+            projects={projects}
+            assignableUsers={assignableUsers}
+            submitting={submitting}
+            onChange={handleTaskChange}
+            onSubmit={handleCreateTask}
+          />
+        </div>
+      ) : null}
+
+      <section className="task-section">
+        <div className="section-title">
+          <div>
+            <p className="eyebrow">Tasks</p>
+            <h2>Board</h2>
+          </div>
+          <span>{filteredTasks.length} shown</span>
+        </div>
+        <Filters filters={filters} projects={projects} onChange={handleFilterChange} />
+        <TaskBoard tasks={filteredTasks} user={user} updatingId={updatingId} onStatusChange={handleStatusChange} />
       </section>
-
-      <section className="workspace-grid">
-        <SkillForm form={skillForm} onChange={handleSkillFieldChange} onSubmit={handleAddSkill} loading={savingSkill} />
-        <GoalForm form={goalForm} skills={skills} onChange={handleGoalFieldChange} onSubmit={handleAddGoal} loading={savingGoal} />
-      </section>
-
-      <section className="workspace-grid workspace-grid--wide">
-        <SkillsTable skills={skills} />
-        <InsightsPanel items={dashboard.insights} />
-      </section>
-
-      <GoalList goals={goals} />
-
-      <AssessmentPanel
-        assessments={assessments}
-        activeAssessmentId={activeAssessmentId}
-        answers={assessmentAnswers}
-        onStart={(assessmentId) => {
-          setActiveAssessmentId(assessmentId);
-          setAssessmentResult(null);
-          setPageError("");
-        }}
-        onSelect={handleAssessmentAnswer}
-        onSubmit={handleAssessmentSubmit}
-        result={assessmentResult}
-      />
-
-      <TrainingPanel resources={training} />
     </main>
   );
 }

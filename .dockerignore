@@ -1,0 +1,10 @@
+.git
+.idea
+.DS_Store
+.video_frames
+extracted-source
+spidy-assistant
+**/node_modules
+**/target
+**/dist
+**/.env

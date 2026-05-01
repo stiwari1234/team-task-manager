@@ -10,11 +10,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.skilltracker</groupId>
-    <artifactId>skill-tracker-backend</artifactId>
+    <groupId>com.teamtaskmanager</groupId>
+    <artifactId>team-task-manager-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>skill-tracker-backend</name>
-    <description>Real skill tracker backend with authentication, assessments, and training</description>
+    <name>team-task-manager-backend</name>
+    <description>Team task manager backend with JWT auth, projects, teams, tasks, and role-based access</description>
 
     <properties>
         <java.version>21</java.version>

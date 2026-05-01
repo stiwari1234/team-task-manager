@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080/api";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 async function request(path, options = {}) {
   const headers = {
@@ -11,11 +11,8 @@ async function request(path, options = {}) {
     headers
   });
 
-  let payload = null;
   const contentType = response.headers.get("content-type") || "";
-  if (contentType.includes("application/json")) {
-    payload = await response.json();
-  }
+  const payload = contentType.includes("application/json") ? await response.json() : null;
 
   if (!response.ok) {
     throw new Error(payload?.message || `Request failed with status ${response.status}`);
@@ -26,6 +23,18 @@ async function request(path, options = {}) {
 
 function authHeaders(token) {
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+function queryString(filters = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, value);
+    }
+  });
+
+  const text = params.toString();
+  return text ? `?${text}` : "";
 }
 
 export function login(credentials) {
@@ -54,50 +63,67 @@ export function getDashboard(token) {
   });
 }
 
-export function getSkills(token) {
-  return request("/skills", {
+export function getProjects(token) {
+  return request("/projects", {
     headers: authHeaders(token)
   });
 }
 
-export function createSkill(token, payload) {
-  return request("/skills", {
+export function createProject(token, payload) {
+  return request("/projects", {
     method: "POST",
     headers: authHeaders(token),
     body: JSON.stringify(payload)
   });
 }
 
-export function getGoals(token) {
-  return request("/goals", {
+export function updateProjectMembers(token, projectId, memberIds) {
+  return request(`/projects/${projectId}/members`, {
+    method: "PUT",
+    headers: authHeaders(token),
+    body: JSON.stringify({ memberIds })
+  });
+}
+
+export function getTasks(token, filters = {}) {
+  return request(`/tasks${queryString(filters)}`, {
     headers: authHeaders(token)
   });
 }
 
-export function createGoal(token, payload) {
-  return request("/goals", {
+export function createTask(token, payload) {
+  return request("/tasks", {
     method: "POST",
     headers: authHeaders(token),
     body: JSON.stringify(payload)
   });
 }
 
-export function getAssessments(token) {
-  return request("/assessments", {
+export function updateTask(token, taskId, payload) {
+  return request(`/tasks/${taskId}`, {
+    method: "PUT",
+    headers: authHeaders(token),
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateTaskStatus(token, taskId, status) {
+  return request(`/tasks/${taskId}/status`, {
+    method: "PATCH",
+    headers: authHeaders(token),
+    body: JSON.stringify({ status })
+  });
+}
+
+export function deleteTask(token, taskId) {
+  return request(`/tasks/${taskId}`, {
+    method: "DELETE",
     headers: authHeaders(token)
   });
 }
 
-export function submitAssessment(token, assessmentId, answers) {
-  return request(`/assessments/${assessmentId}/submit`, {
-    method: "POST",
-    headers: authHeaders(token),
-    body: JSON.stringify({ answers })
-  });
-}
-
-export function getTraining(token) {
-  return request("/training", {
+export function getTeam(token) {
+  return request("/team", {
     headers: authHeaders(token)
   });
 }
